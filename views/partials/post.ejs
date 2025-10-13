@@ -5,18 +5,20 @@
       <% post = locals.posts[id];%>
       <% if (post) { %>
       <div id="post">
-          <div>Operator: <%= post.name %>,<br> Time: <%- post.date %></div>
+          <div>Operator: <%= post.poster_name %>,<br> Time: <%- post.post_date %></div>
           <h3><%= post.header %></h3>
           <div>
-            <%= post.postBody %> <br>
+            <%= post.body %> <br>
         </div>
         <div>
           <form method="get" action="/edit">
-            <input type="hidden" name="id" value=<%= id %>>
+            <input type="hidden" name="id" value=<%= post.post_id %>>
+            <input type="hidden" name="poster_id" value=<%= "" +  post.poster_id%>>
             <button type="submit">edit</button>
           </form>
           <form method="post" action="/delete">
-            <input type="hidden" name="id" value=<%= id %>>
+            <input type="hidden" name="id" value=<%= "" + post.post_id %>>
+            <input type="hidden" name="poster_id" value=<%= "" +  post.poster_id%>>
             <button type="submit">delete</button>
           </form>
         </div>

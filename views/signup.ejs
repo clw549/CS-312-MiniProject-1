@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+  <%- include("header.ejs"); %>
+  <p><% if (locals.err) %> <%= locals.err; %></p>
+  <form method="post" action="/signup">
+    <label>Name:
+    <input type="text" required="true" name="user_name"></label>
+    <label>Password:
+    <input type="password" required="true" name="password"></label>
+    <button type="submit">Sign up!</button>
+  </form>
+</html>

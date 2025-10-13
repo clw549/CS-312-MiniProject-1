@@ -1,22 +1,22 @@
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="styling.css">
-  <title>Blogposts</title>
-</head>
+<!DOCTYPE html>
 <html>
+  <%- include("header.ejs"); %>
   <body>
     <div>
-      <form method="post" action="/">
-        <label>Name:<input required="true" type="text" name="name"></label>
+      <form method="post" action="/posts">
+        <label>Name: <%= locals.user.poster_name %> 
+          <input type="hidden" name="poster_name"  value=<%= "" + locals.user.poster_name %>> 
+        </label>
         <label>Header:</label>
         <textarea required="true" name="header"></textarea>
         <label>Content:</label>
           What do you want to say? What must the world know?
         <textarea required="true" name="postBody"></textarea>
+        <input type="hidden" name="poster_id" value=<%= locals.user.poster_id %>>
         <button type="submit">Post!</button>
       </form>
     </div>
+    <p><% if (locals.err) %> <%= locals.err %></p>
     <div id="posts">
       <!-- The posts are made dynamically, check the post.ejs -->
       <%- include("partials/post.ejs"); %>

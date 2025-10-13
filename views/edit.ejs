@@ -6,12 +6,14 @@
 </head>
 <html>
   <body>
-      <p>name:<%= locals.post.name %></p>
+      <p>name: <%= locals.post.poster_name %></p>
+      <p>date: <%= locals.post.post_date%></p>
     <form method="post" action=<%= "/edit?id="+locals.id %>>
-      <textarea required="true" id="header" name="header"><%= locals.post.header %></textarea>
-      <textarea required="true" id="body" name="postBody"><%= locals.post.postBody %></textarea>
-      <input type="hidden" name="name" value=<%= ""+locals.post.name %>>
-      <input type="hidden" name="date" value=<%= locals.post.date %>>
+      <textarea required="true" name="header"><%= locals.post.header %></textarea>
+      <textarea required="true" name="body"><%= locals.post.body %></textarea>
+      <input type="hidden" name="poster_name" value=<%= ""+locals.post.poster_name %>>
+      <input type="hidden" name="post_id" value=<%= "" +locals.post.post_id %> >
+      <input type="hidden" name="poster_id" value=<%= ""+locals.post.poster_id %>>
       <button type="submit">Save</button>
     </form>
   </body>

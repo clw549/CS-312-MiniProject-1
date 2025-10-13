@@ -1,0 +1,6 @@
+PGUSER=dbuser \
+  PGPASSWORD=secretpassword \
+  PGHOST=localhost \
+  PGPORT=5433 \
+  PGDATABASE=blogdb \
+  node index.js

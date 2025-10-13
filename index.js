@@ -1,6 +1,24 @@
 import express from "express";
 import bodyParser from "body-parser";
-import fs from "fs";
+import mysql from "mysql2/promise";
+import session from 'express-session';
+
+
+const pool = mysql.createPool({
+  host:"localhost",
+  user:"cs312-server",
+  password:'!@#$%^&*()poiuytrewq',
+  database:"blog",
+  waitForConnections:true,
+  connectionLimit:10,
+  queueLimit:0,
+  port:8808 // MIGHT NEED TO CHANGE PORT
+})
+
+const posts_query = "SELECT * FROM Post;"
+
+const [rows] = await pool.query('SELECT * FROM Poster');
+console.log(rows);
 
 const app = express();
 const port = 3000;
@@ -10,11 +28,76 @@ const port = 3000;
 app.use(express.static("public"));
 app.use(bodyParser.urlencoded({ extended: true }));
 
+app.use(session({
+  secret: 'some-secret-key' // keep this secret
+}));
+app.get("/", (req,res)=>{
+  res.render("landing.ejs");
+})
 
-app.get("/", (req, res) => {
-  var post
-  var posts = readJsonFile();
-  res.render("index.ejs", {posts:posts});
+//base url in order to get the user easily
+app.get("/login", (req, res) => {
+  res.render("login.ejs");
+});
+
+app.get("/signup", (req,res)=>{
+  res.render("signup.ejs");
+});
+
+app.post("/signup", async (req,res)=>{
+  var {user_name, password} = req.body
+  console.log(user_name);
+  try {
+    await pool.query(`INSERT INTO poster(poster_name, poster_password) VALUES ("${user_name}", "${password}")`)
+    res.redirect("/login")
+
+  } catch(err) {
+    console.log(err)
+    const error = "Name taken, please choose another name."
+    res.render("signup.ejs", {err:error})
+  }
+})
+
+app.post("/register", async (req, res) => {
+  var user = req.body;
+  
+  try {
+    pool.query(`INSERT INTO Poster(poster_name, password) VALUES(${user.name}, ${user.password})`)
+    res.redirect("/login");
+  } catch(err){
+    console.log(err)
+  }
+});
+
+app.post("/login", async (req, res) => {
+  var user = req.body;
+  console.log(user);
+  var exists = await pool.query(`SELECT * FROM Poster WHERE poster_name="${user.user_name}" AND poster_password="${user.password}";`)
+  //checking here shows if the entry exists or not, remember name is UNIQUE so multiple users cannot have the same name
+  if (exists[0][0])
+  {
+    var poster = exists[0][0]
+    console.log(poster)
+    req.session.user = poster;
+    res.redirect("/posts");
+
+  } else {
+    res.render("login.ejs");
+  }
+  
+
+});
+
+app.get("/posts", async (req, res) => {
+  var user = req.session.user;
+  console.log(user);
+  console.log("get /posts")
+  var query_out = await pool.query(posts_query);
+  const posts = query_out[0];
+  
+  console.log(posts)
+
+  res.render("index.ejs", {posts:posts, user:user});
 });
 
 //make express listen
@@ -22,86 +105,59 @@ app.listen(port, () => {
   console.log(`Listening on port ${port}`);
 });
 
-app.post("/", (req,res) => {
+app.post("/posts", (req,res) => {
+  const user = req.session.user
+  console.log(user);
   var newPost = req.body;
 
   var date = new Date();
-  console.log(newPost)
-  newPost["date"] = date;
-  console.log(newPost)
-  var posts = readJsonFile();
 
-  posts.push(newPost);
+  console.log(newPost)
 
-  makeJsonFile(posts);
-  res.render("index.ejs", {posts:posts});
+  pool.query(`INSERT INTO Post (body, header, poster_id, post_date, poster_name) VALUES("${newPost.postBody}", "${newPost.header}", "${newPost.poster_id}", "${date}", "${newPost.poster_name}");`)
+
+  res.redirect("/posts");
 })
 
 //how to edit post is to use a get request (using html)
-app.get("/edit", (req,res) => {
+app.get("/edit", async (req,res) => {
   //const id = parseInt(req.query["id"]);
-  const id = req.query["id"]
-
-
-  var posts = readJsonFile();
-  console.log(posts[id])
+  var id = req.query["id"]
+  var poster_id = req.query["poster_id"]
+  var result = await pool.query(`SELECT * FROM post WHERE post_id = ${id}`);
+  
+  const post = result[0][0];
     
-  res.render("edit.ejs", {post:posts[id], id:id})
+  res.render("edit.ejs", {post:post})
 })
 
-app.post("/edit", (req,res) => {
+app.post("/edit", async (req,res) => {
   var updatePost = req.body;
   console.log(updatePost);
-  const id = parseInt(req.query["id"])
-  var posts = readJsonFile();
-  posts[id] = updatePost;
-  makeJsonFile(posts);
-  //making posts a key allows for easier handling (for me)
-    //notice how I love modular things (too much)
-  res.render("index.ejs", {posts:posts});
+
+  const date = new Date();
+  
+  //TODO things for editing posts using post id
+  pool.query(`UPDATE Post SET header = "${updatePost.header}", body = "${updatePost.body}", post_date = "${date}" WHERE post_id = ${updatePost.post_id}`)
+
+  res.redirect("/posts");
 })
 
 
-app.post("/delete", (req,res) => {
+app.post("/delete", async (req,res) => {
+  //only delete your own posts
   const id = parseInt(req.body["id"]);
-  console.log(id)
+  if (req.session.user.poster_id != req.body['poster_id']) {
+    console.log(req.body['poster_id'] +' = '+ req.session.user.poster_id)
+    console.log("Unauthorized delete");
+    const error = "You can only delete your own posts!";
+    var posts = await pool.query(posts_query);
+    const user = req.session.user;
+    res.render("index.ejs", {posts:posts, user:user, err: error });
+    return;
+  }
 
-  var posts = readJsonFile()
-  const numbPostsDel = 1
-  var deletedPost;
-  deletedPost = posts.splice(id, numbPostsDel);
+  await pool.query(`DELETE FROM Post WHERE post_id = ${id};`)
 
-  // for (index in posts) {
-
-  //   //this is to edit data so that the running id is not messed 
-  //   // up by deleting a post
-
-  //   // interesting behaviour I abuse is not adding {} when I want the next "line" to occur after an if or loop. (like this)
-  //   if(posts[index]) // does this if true (exists in this context) =>
-  //   if(postDeleted) {
-  //     posts[index]["id"] = index-1;
-  //   }
-  //   else if (posts[index]["id"] == id) {
-  //     postDeleted = true;
-  //   } //end of "line" for if statement (wild)
-    
-  // }
-  console.log(posts)
-  makeJsonFile(posts)
-
-  res.render("index.ejs", {posts:posts});
+  res.redirect("/posts");
 })
-
-function makeJsonFile(data) {
-  fs.writeFileSync("public/posts/posts.json", JSON.stringify(data));
-}
-
-function readJsonFile() {
-  var data;
-
-  data = fs.readFileSync("public/posts/posts.json","utf-8" , (err, data) => {
-    if (err) console.error(err);
-    else console.log(data); return data;
-  })
-  return JSON.parse(data);
-}
