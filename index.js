@@ -123,8 +123,19 @@ app.post("/posts", (req,res) => {
 app.get("/edit", async (req,res) => {
   //const id = parseInt(req.query["id"]);
   var id = req.query["id"]
-  var poster_id = req.query["poster_id"]
-  var result = await pool.query(`SELECT * FROM post WHERE post_id = ${id}`);
+  var poster_id = req.session.user.poster_id;
+  console.log(poster_id);
+  
+  var result = await pool.query(`SELECT * FROM post WHERE post_id = ${id} AND poster_id = ${poster_id}`);
+  if (!result[0][0]) {
+    const error = "You can only edit your own posts!";
+    var posts = (await pool.query(posts_query))[0];
+    const user = req.session.user;
+    res.render("index.ejs", {posts:posts, user:user, err: error });
+    return;
+  }
+
+  console.log("rending")
   
   const post = result[0][0];
     
@@ -151,7 +162,7 @@ app.post("/delete", async (req,res) => {
     console.log(req.body['poster_id'] +' = '+ req.session.user.poster_id)
     console.log("Unauthorized delete");
     const error = "You can only delete your own posts!";
-    var posts = await pool.query(posts_query);
+    var posts = (await pool.query(posts_query))[0];
     const user = req.session.user;
     res.render("index.ejs", {posts:posts, user:user, err: error });
     return;
