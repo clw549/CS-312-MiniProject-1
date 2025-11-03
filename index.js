@@ -2,6 +2,9 @@ import express from "express";
 import bodyParser from "body-parser";
 import mysql from "mysql2/promise";
 import session from 'express-session';
+import { BlogPage, LandingPage, LoginPage, SignupPage, EditPage } from "./pages.js";
+import React from "react"
+import ReactDOMServer from "react-dom/server";
 
 
 const pool = mysql.createPool({
@@ -16,7 +19,7 @@ const pool = mysql.createPool({
 })
 
 const posts_query = "SELECT * FROM Post;"
-
+const doctype = "<!DOCTYPE html>"
 const [rows] = await pool.query('SELECT * FROM Poster');
 console.log(rows);
 
@@ -32,16 +35,17 @@ app.use(session({
   secret: 'some-secret-key' // keep this secret
 }));
 app.get("/", (req,res)=>{
-  res.render("landing.ejs");
+  const html = LandingPage({error:"no error"});
+  res.send(doctype + html);
 })
 
 //base url in order to get the user easily
 app.get("/login", (req, res) => {
-  res.render("login.ejs");
+  res.send(doctype + LoginPage());
 });
 
 app.get("/signup", (req,res)=>{
-  res.render("signup.ejs");
+  res.send(doctype+SignupPage({error:"no error"}));
 });
 
 app.post("/signup", async (req,res)=>{
@@ -49,12 +53,16 @@ app.post("/signup", async (req,res)=>{
   console.log(user_name);
   try {
     await pool.query(`INSERT INTO poster(poster_name, poster_password) VALUES ("${user_name}", "${password}")`)
-    res.redirect("/login")
+    posts = await pool.query(posts_query)
+    res.send(doctype+BlogPage({
+      user:{poster_name:user_name, password:password},
+      posts: posts
+    }))
 
   } catch(err) {
     console.log(err)
     const error = "Name taken, please choose another name."
-    res.render("signup.ejs", {err:error})
+    res.send(doctype+SignupPage({error:error}))
   }
 })
 
@@ -63,7 +71,7 @@ app.post("/register", async (req, res) => {
   
   try {
     pool.query(`INSERT INTO Poster(poster_name, password) VALUES(${user.name}, ${user.password})`)
-    res.redirect("/login");
+    res.send(doctype+LoginPage());
   } catch(err){
     console.log(err)
   }
@@ -82,7 +90,7 @@ app.post("/login", async (req, res) => {
     res.redirect("/posts");
 
   } else {
-    res.render("login.ejs");
+    res.send(doctype + LoginPage());
   }
   
 
@@ -97,7 +105,7 @@ app.get("/posts", async (req, res) => {
   
   console.log(posts)
 
-  res.render("index.ejs", {posts:posts, user:user});
+  res.send(doctype+BlogPage({posts:posts, user:user}));
 });
 
 //make express listen
@@ -109,12 +117,13 @@ app.post("/posts", (req,res) => {
   const user = req.session.user
   console.log(user);
   var newPost = req.body;
+  var poster_id = parseInt(newPost.poster_id)
 
   var date = new Date();
 
   console.log(newPost)
 
-  pool.query(`INSERT INTO Post (body, header, poster_id, post_date, poster_name) VALUES("${newPost.postBody}", "${newPost.header}", "${newPost.poster_id}", "${date}", "${newPost.poster_name}");`)
+  pool.query(`INSERT INTO Post (body, header, poster_id, post_date, poster_name) VALUES("${newPost.postBody}", "${newPost.header}", "${poster_id}", "${date}", "${newPost.poster_name}");`)
 
   res.redirect("/posts");
 })
@@ -131,15 +140,13 @@ app.get("/edit", async (req,res) => {
     const error = "You can only edit your own posts!";
     var posts = (await pool.query(posts_query))[0];
     const user = req.session.user;
-    res.render("index.ejs", {posts:posts, user:user, err: error });
+    res.render(BlogPage({posts:posts, user:user, err: error }));
     return;
   }
 
-  console.log("rending")
-  
   const post = result[0][0];
     
-  res.render("edit.ejs", {post:post})
+  res.send(doctype+EditPage({post:post, id:id}))
 })
 
 app.post("/edit", async (req,res) => {
@@ -164,7 +171,7 @@ app.post("/delete", async (req,res) => {
     const error = "You can only delete your own posts!";
     var posts = (await pool.query(posts_query))[0];
     const user = req.session.user;
-    res.render("index.ejs", {posts:posts, user:user, err: error });
+    res.send(doctype+BlogPage({posts:posts, user:user, err: error }));
     return;
   }
 
